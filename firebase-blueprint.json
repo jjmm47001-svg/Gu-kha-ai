@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Gemini Studio user profile and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document path."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional user email address."
+        },
+        "preferredModel": {
+          "type": "string",
+          "enum": [
+            "gemini-4-carbon",
+            "gemini-4-neon",
+            "gemini-helium",
+            "gemini-3.5-flash-lite",
+            "gemini-4-hydrogen"
+          ],
+          "description": "Default Gemini model selected by the user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "A multi-turn Gemini chatbot or intelligence thread owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Thread title."
+        },
+        "modelId": {
+          "type": "string",
+          "enum": [
+            "gemini-4-carbon",
+            "gemini-4-neon",
+            "gemini-helium",
+            "gemini-3.5-flash-lite",
+            "gemini-4-hydrogen"
+          ],
+          "description": "Active Gemini model ID for this thread."
+        },
+        "roleName": {
+          "type": "string",
+          "description": "Persona/role label for the chatbot system instruction."
+        },
+        "systemPrompt": {
+          "type": "string",
+          "description": "System instruction guiding the chatbot."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total number of messages in the thread."
+        },
+        "lastPreview": {
+          "type": "string",
+          "description": "Short preview of the latest message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "modelId",
+        "roleName",
+        "systemPrompt",
+        "messageCount",
+        "lastPreview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single message turn inside a ChatThread.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "model"],
+          "description": "Speaker role."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message content."
+        },
+        "modelUsed": {
+          "type": "string",
+          "description": "Gemini model ID that produced or received this turn."
+        },
+        "groundingSources": {
+          "type": "array",
+          "description": "Bounded list of grounding source URLs or titles."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "role",
+        "text",
+        "modelUsed",
+        "groundingSources",
+        "createdAt"
+      ]
+    },
+    "StudioCreation": {
+      "title": "StudioCreation",
+      "description": "Saved studio creation record (grounded search, image generation, vision analysis, video job, or voice transcript).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["search", "image", "analysis", "video", "voice"],
+          "description": "Studio modality type."
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Prompt or query entered by the user."
+        },
+        "modelId": {
+          "type": "string",
+          "description": "Gemini model ID used."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Generated summary, analysis output, or video interaction ID."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "description": "Aspect ratio setting (if applicable)."
+        },
+        "resolution": {
+          "type": "string",
+          "description": "Image resolution setting (1K, 2K, 4K) if applicable."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "completed", "failed"],
+          "description": "Creation lifecycle status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "kind",
+        "prompt",
+        "modelId",
+        "summary",
+        "aspectRatio",
+        "resolution",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and preferences document."
+    },
+    "/users/{userId}/threads/{threadId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "User-owned multi-turn chat and intelligence threads."
+    },
+    "/users/{userId}/threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a specific user chat thread."
+    },
+    "/users/{userId}/creations/{creationId}": {
+      "schema": { "$ref": "#/entities/StudioCreation" },
+      "description": "User-owned saved studio outputs across Search, Image, Vision, Voice, and Video."
+    }
+  }
+}

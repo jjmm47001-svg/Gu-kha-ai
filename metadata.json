@@ -1,0 +1,6 @@
+{
+  "name": "GU KHA AI",
+  "description": "Multimodal AI studio with live voice conversations, Google Search grounding, multi-turn chat, image generation & analysis, and video creation backed by Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

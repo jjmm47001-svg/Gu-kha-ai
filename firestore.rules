@@ -1,0 +1,163 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidChatModel(modelId) {
+      return modelId in [
+        'gemini-4-carbon',
+        'gemini-4-neon',
+        'gemini-helium',
+        'gemini-3.5-flash-lite',
+        'gemini-4-hydrogen'
+      ];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+             (!('preferredModel' in data) || (data.preferredModel is string && data.preferredModel.size() <= 64 && isValidChatModel(data.preferredModel)));
+    }
+
+    function isValidThread(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.modelId is string && data.modelId.size() <= 64 && isValidChatModel(data.modelId) &&
+             data.roleName is string && data.roleName.size() >= 1 && data.roleName.size() <= 60 &&
+             data.systemPrompt is string && data.systemPrompt.size() <= 2000 &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+             data.lastPreview is string && data.lastPreview.size() <= 300;
+    }
+
+    function isValidMessage(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.role in ['user', 'model'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 20000 &&
+             data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 64 &&
+             data.groundingSources is list && data.groundingSources.size() <= 20 &&
+             (data.groundingSources.size() == 0 || (data.groundingSources[0] is string && data.groundingSources[0].size() <= 500));
+    }
+
+    function isValidCreation(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.kind in ['search', 'image', 'analysis', 'video', 'voice'] &&
+             data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 2000 &&
+             data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 64 &&
+             data.summary is string && data.summary.size() <= 20000 &&
+             data.aspectRatio is string && data.aspectRatio.size() <= 16 &&
+             data.resolution is string && data.resolution.size() <= 16 &&
+             data.status in ['pending', 'completed', 'failed'];
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'preferredModel', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'preferredModel', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /threads/{threadId} {
+        allow get: if isOwner(userId) && isValidId(threadId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(threadId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'modelId', 'roleName', 'systemPrompt', 'messageCount', 'lastPreview', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'modelId', 'roleName', 'systemPrompt', 'messageCount', 'lastPreview', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidThread(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(threadId) &&
+                         isValidThread(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'modelId', 'roleName', 'systemPrompt', 'messageCount', 'lastPreview', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(threadId);
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(threadId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(threadId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(threadId) &&
+                           isValidId(messageId) &&
+                           incoming().keys().hasAll(['userId', 'role', 'text', 'modelUsed', 'groundingSources', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'role', 'text', 'modelUsed', 'groundingSources', 'createdAt']) &&
+                           incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                           isValidMessage(incoming()) &&
+                           existsAfter(/databases/$(database)/documents/users/$(userId)/threads/$(threadId));
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(threadId) && isValidId(messageId);
+        }
+      }
+
+      match /creations/{creationId} {
+        allow get: if isOwner(userId) && isValidId(creationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(creationId) &&
+                         incoming().keys().hasAll(['userId', 'kind', 'prompt', 'modelId', 'summary', 'aspectRatio', 'resolution', 'status', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'kind', 'prompt', 'modelId', 'summary', 'aspectRatio', 'resolution', 'status', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidCreation(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(creationId) &&
+                         isValidCreation(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().kind == existing().kind &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().status != 'failed' &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['summary', 'status']);
+
+        allow delete: if isOwner(userId) && isValidId(creationId);
+      }
+    }
+  }
+}

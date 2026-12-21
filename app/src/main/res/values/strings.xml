@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">GU KHA AI</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_chat">Chat</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_voice">Live Voice</string>
+    <string name="nav_image">Image</string>
+    <string name="nav_video">Video</string>
+    <string name="cd_studio_logo">GU KHA AI emblem</string>
+    <string name="cd_send_message">Send prompt</string>
+    <string name="cd_new_thread">New conversation thread</string>
+    <string name="cd_pick_photo">Select photo from device</string>
+    <string name="cd_mic_toggle">Toggle live microphone session</string>
+    <string name="cd_history">Open studio history</string>
+    <string name="cd_account">Open account settings</string>
+    <string name="error_missing_gemini_key">Set GEMINI_API_KEY in the AI Studio Secrets panel to enable Gemini omni video generation.</string>
+</resources>
